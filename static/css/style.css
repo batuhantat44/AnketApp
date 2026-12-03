@@ -102,3 +102,26 @@ main.container { padding-top: 24px; padding-bottom: 48px; }
 .help { color: var(--color-muted); font-size: 0.85rem; margin-top: 4px; }
 .help ul { margin: 4px 0 0; padding-left: 18px; }
 .errors { list-style: none; margin: 4px 0 0; padding: 0; color: #c0262d; font-size: 0.9rem; }
+
+.page-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.page-head h1 { margin: 0; }
+.poll-title { margin: 0 0 4px; font-size: 1.1rem; }
+.poll-meta { margin: 0 0 12px; font-size: 0.9rem; }
+.poll-title + .poll-meta { margin-bottom: 0; }
+.poll-question { margin: 0 0 4px; font-size: 1.4rem; }
+.option-list { list-style: none; margin: 0 0 16px; padding: 0; }
+.option-item {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: 10px 14px;
+  margin-bottom: 8px;
+}
+.pagination { display: flex; justify-content: space-between; align-items: center; margin-top: 16px; }
+.form-card-wide { max-width: 560px; }
+.option-row { display: flex; gap: 8px; margin-bottom: 8px; }
+.option-row input { flex: 1; }
+.button-light { background: var(--color-bg); color: var(--color-text); border: 1px solid var(--color-border); }
+.button-light:hover { background: var(--color-border); }
+.button:disabled { opacity: 0.5; cursor: not-allowed; }
+.button-danger { background: #c0262d; }
+.button-danger:hover { background: #9d1d23; }

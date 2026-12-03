@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+
+{% block title %}{{ poll.question }} — Kararsızım{% endblock %}
+
+{% block content %}
+<article class="card">
+  <h1 class="poll-question">{{ poll.question }}</h1>
+  <p class="muted poll-meta">{{ poll.author.username }} · {{ poll.created_at|timesince }} önce</p>
+  <ul class="option-list">
+    {% for option in options %}
+      <li class="option-item">{{ option.text }}</li>
+    {% endfor %}
+  </ul>
+  {% if user == poll.author %}
+    <form method="post" action="{% url 'poll_delete' poll.pk %}" class="inline-form"
+          onsubmit="return confirm('Bu anketi silmek istediğine emin misin?');">
+      {% csrf_token %}
+      <button type="submit" class="button button-danger">Anketi Sil</button>
+    </form>
+  {% endif %}
+</article>
+<p><a href="{% url 'home' %}">← Tüm anketler</a></p>
+{% endblock %}

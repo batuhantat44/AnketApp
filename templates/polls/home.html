@@ -3,6 +3,9 @@
 {% block title %}Kararsızım{% endblock %}
 
 {% block content %}
-<h1>Merhaba Kararsızım</h1>
-<p class="muted">Kararsız kaldığın konularda başkalarının fikrini öğren.</p>
+<div class="page-head">
+  <h1>Anketler</h1>
+  <a class="button" href="{% url 'poll_new' %}">Anket Aç</a>
+</div>
+{% include "polls/_poll_list.html" with empty_text="Henüz anket yok. İlk anketi sen aç!" %}
 {% endblock %}

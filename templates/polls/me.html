@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+
+{% block title %}Anketlerim — Kararsızım{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <h1>Anketlerim</h1>
+  <a class="button" href="{% url 'poll_new' %}">Anket Aç</a>
+</div>
+{% include "polls/_poll_list.html" with empty_text="Henüz anket açmadın." %}
+{% endblock %}

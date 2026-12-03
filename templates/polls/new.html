@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Anket Aç — Kararsızım{% endblock %}
+
+{% block content %}
+<div class="card form-card form-card-wide">
+  <h1>Anket Aç</h1>
+  <form method="post" id="poll-form" data-min="{{ min_options }}" data-max="{{ max_options }}" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+      <ul class="errors">{% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}</ul>
+    {% endif %}
+
+    <div class="field">
+      <label for="{{ form.question.id_for_label }}">Soru</label>
+      <input type="text" name="question" id="{{ form.question.id_for_label }}" maxlength="200"
+             value="{{ form.question.value|default_if_none:'' }}" placeholder="Bugün spora mı gitsem?" required>
+      {% if form.question.errors %}
+        <ul class="errors">{% for error in form.question.errors %}<li>{{ error }}</li>{% endfor %}</ul>
+      {% endif %}
+    </div>
+
+    <div class="field">
+      <label>Seçenekler ({{ min_options }}-{{ max_options }})</label>
+      <div id="options">
+        {% for text in form.options %}
+          <div class="option-row">
+            <input type="text" name="options" maxlength="100" value="{{ text }}" placeholder="Seçenek" required>
+            <button type="button" class="button button-light remove-option">Kaldır</button>
+          </div>
+        {% endfor %}
+      </div>
+      <button type="button" class="button button-light" id="add-option">+ Seçenek ekle</button>
+    </div>
+
+    <button type="submit" class="button">Anketi Yayınla</button>
+  </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'js/poll_form.js' %}"></script>
+{% endblock %}
