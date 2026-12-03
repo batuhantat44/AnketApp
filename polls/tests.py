@@ -1,4 +1,7 @@
+from io import StringIO
+
 from django.core.exceptions import ValidationError
+from django.core.management import call_command
 from django.db import IntegrityError, transaction
 from django.test import Client, TestCase
 
@@ -190,3 +193,10 @@ class VoteApiTests(TestCase):
         self.vote(self.a.id)
         self.vote(self.b.id, client=Client())
         self.assertContains(self.client.get("/"), "3 seçenek · 2 oy")
+
+
+class EnableRlsCommandTests(TestCase):
+    def test_skips_on_non_postgres(self):
+        out = StringIO()
+        call_command("enable_rls", stdout=out)
+        self.assertIn("atlandı", out.getvalue())

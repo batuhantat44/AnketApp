@@ -63,13 +63,19 @@ TEMPLATES = [
 WSGI_APPLICATION = "config.wsgi.application"
 
 
-# DATABASE_URL yoksa yerel SQLite kullanılır.
+# DATABASE_URL yoksa (veya boşsa) yerel SQLite kullanılır.
 DATABASES = {
-    "default": dj_database_url.config(
-        default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
+    "default": dj_database_url.parse(
+        os.environ.get("DATABASE_URL") or f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
         conn_max_age=0,
     )
 }
+
+if "postgresql" in DATABASES["default"]["ENGINE"]:
+    # Supabase pooler (transaction mode) için: bağlantıyı tutma, server-side cursor kullanma, SSL zorunlu.
+    DATABASES["default"]["CONN_MAX_AGE"] = 0
+    DATABASES["default"]["DISABLE_SERVER_SIDE_CURSORS"] = True
+    DATABASES["default"].setdefault("OPTIONS", {})["sslmode"] = "require"
 
 
 AUTH_USER_MODEL = "accounts.User"
