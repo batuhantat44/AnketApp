@@ -37,3 +37,27 @@ Django tabloları `public` şemada oluşur ve Supabase **Data API (PostgREST)** 
 - Her `migrate` sonrası `manage.py enable_rls` çalıştır: tüm tablolarda RLS'i politikasız açar. Django'nun bağlandığı `postgres` rolü RLS'i bypass ettiği için uygulama çalışmaya devam eder, Data API ise hiçbir satır göremez.
 - Alternatif/ek olarak Supabase panelinden **Settings → API** altında Data API tamamen kapatılabilir.
 - Yeni tablo ekleyen her migration'dan sonra komutu tekrar çalıştır.
+
+## Vercel'e deploy
+
+1. Repoyu GitHub'a pushla, Vercel'de **Add New → Project** ile içe aktar. Framework: **Other**; build/output ayarlarına dokunma. `vercel.json` tüm istekleri `api/index.py`'ye (Django WSGI `app`) yönlendirir, Python bağımlılıkları `requirements.txt`'ten kurulur.
+2. **Settings → Environment Variables** altında şunları gir (değerleri sen belirlersin, repoya yazma):
+
+   | Değişken | Değer |
+   |---|---|
+   | `SECRET_KEY` | uzun rastgele bir metin (`python -c "import secrets; print(secrets.token_urlsafe(50))"`) |
+   | `DEBUG` | `False` |
+   | `DATABASE_URL` | Supabase **transaction pooler** adresi (port `6543`) |
+   | `ALLOWED_HOSTS` | `.vercel.app` (özel alan adı varsa onu da ekle, virgülle) |
+   | `CSRF_TRUSTED_ORIGINS` | `https://*.vercel.app` (özel alan adı varsa `https://alanadi.com`) |
+
+3. `DEBUG=False` iken `SECRET_KEY` yoksa uygulama bilerek açılmaz. Bu modda çerezler yalnızca HTTPS ile gönderilir (`SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE`).
+4. Migration'ları Vercel çalıştırmaz; yerelden session pooler ile uygula (yukarıdaki Supabase bölümü).
+
+### Statik dosyalar
+
+Statik dosyalar WhiteNoise ile `staticfiles/` klasöründen sunulur. Bu klasör **commit edilir**. `static/` altındaki CSS/JS değişince deploy öncesi yeniden üret ve commit et:
+
+```powershell
+.\.venv\Scripts\python.exe manage.py collectstatic --noinput
+```
