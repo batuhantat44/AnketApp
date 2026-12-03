@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}{{ poll.question }} — Kararsızım{% endblock %}
 
@@ -6,11 +7,30 @@
 <article class="card">
   <h1 class="poll-question">{{ poll.question }}</h1>
   <p class="muted poll-meta">{{ poll.author.username }} · {{ poll.created_at|timesince }} önce</p>
-  <ul class="option-list">
-    {% for option in options %}
-      <li class="option-item">{{ option.text }}</li>
-    {% endfor %}
-  </ul>
+
+  <div id="poll-vote"
+       data-vote-url="{% url 'api_poll_vote' poll.pk %}"
+       data-results-url="{% url 'api_poll_results' poll.pk %}"
+       data-csrf="{{ csrf_token }}"
+       data-active="{{ poll.is_active|yesno:'1,0' }}">
+    <ul class="option-list">
+      {% for option in options %}
+        <li>
+          <button type="button" class="option-btn" data-option-id="{{ option.id }}">
+            <span class="option-bar"></span>
+            <span class="option-text">{{ option.text }}</span>
+            <span class="option-stat"></span>
+          </button>
+        </li>
+      {% endfor %}
+    </ul>
+    <p id="vote-message" class="vote-message" role="alert"></p>
+    <p class="vote-footer">
+      <span id="vote-total" class="muted"></span>
+      <button type="button" id="show-results" class="link-button">Sonuçları gör</button>
+    </p>
+  </div>
+
   {% if user == poll.author %}
     <form method="post" action="{% url 'poll_delete' poll.pk %}" class="inline-form"
           onsubmit="return confirm('Bu anketi silmek istediğine emin misin?');">
@@ -20,4 +40,8 @@
   {% endif %}
 </article>
 <p><a href="{% url 'home' %}">← Tüm anketler</a></p>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'js/vote.js' %}"></script>
 {% endblock %}

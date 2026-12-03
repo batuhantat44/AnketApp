@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
 
 
@@ -25,3 +26,39 @@ class Option(models.Model):
 
     def __str__(self):
         return self.text
+
+
+class Vote(models.Model):
+    poll = models.ForeignKey(Poll, on_delete=models.CASCADE, related_name="votes")
+    option = models.ForeignKey(Option, on_delete=models.CASCADE, related_name="votes")
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, null=True, blank=True, related_name="votes"
+    )
+    session_key = models.CharField(max_length=40, null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["poll", "user"],
+                condition=models.Q(user__isnull=False),
+                name="unique_vote_per_user",
+            ),
+            models.UniqueConstraint(
+                fields=["poll", "session_key"],
+                condition=models.Q(session_key__isnull=False),
+                name="unique_vote_per_session",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(user__isnull=False) | models.Q(session_key__isnull=False),
+                name="vote_has_voter",
+            ),
+        ]
+
+    def clean(self):
+        if self.option_id and self.poll_id and self.option.poll_id != self.poll_id:
+            raise ValidationError("Seçenek bu ankete ait değil.")
+
+    def save(self, *args, **kwargs):
+        self.clean()
+        super().save(*args, **kwargs)

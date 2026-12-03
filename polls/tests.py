@@ -1,8 +1,11 @@
-from django.test import TestCase
+from django.core.exceptions import ValidationError
+from django.db import IntegrityError, transaction
+from django.test import Client, TestCase
 
 from accounts.models import User
 
-from .models import Option, Poll
+from .api import split_percents
+from .models import Option, Poll, Vote
 
 
 def make_poll(author, question="Soru?", options=("A", "B")):
@@ -88,3 +91,102 @@ class PollViewTests(TestCase):
         self.assertNotContains(self.client.get(f"/poll/{poll.pk}/"), "Anketi Sil")
         self.client.force_login(self.owner)
         self.assertContains(self.client.get(f"/poll/{poll.pk}/"), "Anketi Sil")
+
+
+class VoteApiTests(TestCase):
+    def setUp(self):
+        self.owner = User.objects.create_user("sahip", "sahip@example.com", "Sifre-12345x")
+        self.poll = make_poll(self.owner, options=("A", "B", "C"))
+        self.a, self.b, self.c = self.poll.options.all()
+
+    def vote(self, option_id, client=None, poll=None):
+        return (client or self.client).post(
+            f"/api/poll/{(poll or self.poll).pk}/vote/",
+            data={"option_id": option_id},
+            content_type="application/json",
+        )
+
+    def test_guest_can_vote_once_per_browser(self):
+        response = self.vote(self.a.id)
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json()["my_vote"], self.a.id)
+        self.assertEqual(self.vote(self.a.id).status_code, 409)
+        self.assertEqual(self.vote(self.b.id).status_code, 409)
+        self.assertEqual(self.poll.votes.count(), 1)
+
+    def test_other_guest_browser_can_vote(self):
+        self.vote(self.a.id)
+        self.assertEqual(self.vote(self.b.id, client=Client()).status_code, 201)
+        self.assertEqual(self.poll.votes.count(), 2)
+
+    def test_logged_in_user_cannot_vote_twice_from_other_browser(self):
+        user = User.objects.create_user("ayse", "ayse@example.com", "Sifre-12345x")
+        first, second = Client(), Client()
+        first.force_login(user)
+        second.force_login(user)
+        self.assertEqual(self.vote(self.a.id, client=first).status_code, 201)
+        self.assertEqual(self.vote(self.b.id, client=second).status_code, 409)
+        self.assertEqual(self.poll.votes.get().user, user)
+
+    def test_invalid_requests(self):
+        other = make_poll(self.owner, "Başka")
+        foreign = other.options.first()
+        self.assertEqual(self.vote(foreign.id).status_code, 400)
+        self.assertEqual(self.vote(999999).status_code, 400)
+        self.assertEqual(self.vote("1").status_code, 400)
+        self.assertEqual(self.vote(True).status_code, 400)
+        bad_json = self.client.post(f"/api/poll/{self.poll.pk}/vote/", data="{", content_type="application/json")
+        self.assertEqual(bad_json.status_code, 400)
+        self.assertEqual(self.client.post("/api/poll/999/vote/", {"option_id": 1}).status_code, 404)
+        self.assertEqual(self.client.get(f"/api/poll/{self.poll.pk}/vote/").status_code, 405)
+        self.assertEqual(self.poll.votes.count(), 0)
+
+    def test_csrf_is_enforced(self):
+        client = Client(enforce_csrf_checks=True)
+        self.assertEqual(self.vote(self.a.id, client=client).status_code, 403)
+
+    def test_closed_poll_rejects_votes(self):
+        self.poll.is_active = False
+        self.poll.save()
+        self.assertEqual(self.vote(self.a.id).status_code, 403)
+
+    def test_results_counts_and_percents_sum_to_100(self):
+        for _ in range(2):
+            self.vote(self.a.id, client=Client())
+        self.vote(self.b.id, client=Client())
+        self.vote(self.c.id, client=Client())
+        data = self.client.get(f"/api/poll/{self.poll.pk}/results/").json()
+        self.assertEqual(data["total"], 4)
+        self.assertIsNone(data["my_vote"])
+        self.assertEqual([o["count"] for o in data["options"]], [2, 1, 1])
+        self.assertEqual(sum(o["percent"] for o in data["options"]), 100)
+
+    def test_results_without_votes_and_my_vote(self):
+        data = self.client.get(f"/api/poll/{self.poll.pk}/results/").json()
+        self.assertEqual((data["total"], [o["percent"] for o in data["options"]]), (0, [0, 0, 0]))
+        self.vote(self.b.id)
+        self.assertEqual(self.client.get(f"/api/poll/{self.poll.pk}/results/").json()["my_vote"], self.b.id)
+
+    def test_split_percents(self):
+        self.assertEqual(split_percents([1, 1, 1]), [34, 33, 33])
+        self.assertEqual(sum(split_percents([1, 1, 1, 0])), 100)
+        self.assertEqual(split_percents([0, 0]), [0, 0])
+
+    def test_db_constraints_block_duplicates_and_foreign_option(self):
+        user = User.objects.create_user("ayse", "ayse@example.com", "Sifre-12345x")
+        Vote.objects.create(poll=self.poll, option=self.a, user=user)
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Vote.objects.create(poll=self.poll, option=self.b, user=user)
+        Vote.objects.create(poll=self.poll, option=self.a, session_key="abc")
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Vote.objects.create(poll=self.poll, option=self.b, session_key="abc")
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Vote.objects.create(poll=self.poll, option=self.a)
+        foreign = make_poll(self.owner, "Başka").options.first()
+        with self.assertRaises(ValidationError):
+            Vote.objects.create(poll=self.poll, option=foreign, session_key="zzz")
+
+    def test_home_card_shows_vote_count(self):
+        self.vote(self.a.id)
+        self.vote(self.b.id, client=Client())
+        self.assertContains(self.client.get("/"), "3 seçenek · 2 oy")

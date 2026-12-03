@@ -2,7 +2,7 @@
   <article class="card">
     <h2 class="poll-title"><a href="{% url 'poll_detail' poll.pk %}">{{ poll.question }}</a></h2>
     <p class="muted poll-meta">
-      {{ poll.author.username }} · {{ poll.created_at|timesince }} önce · {{ poll.option_count }} seçenek
+      {{ poll.author.username }} · {{ poll.created_at|timesince }} önce · {{ poll.option_count }} seçenek · {{ poll.vote_count }} oy
     </p>
   </article>
 {% empty %}

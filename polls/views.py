@@ -15,7 +15,7 @@ def poll_queryset():
     # Count ile gruplanan sorgularda Meta.ordering uygulanmaz, o yüzden sıralama açıkça verilir.
     return (
         Poll.objects.select_related("author")
-        .annotate(option_count=Count("options"))
+        .annotate(option_count=Count("options", distinct=True), vote_count=Count("votes", distinct=True))
         .order_by("-created_at", "-id")
     )
 

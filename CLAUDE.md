@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Source of truth
 
-[docs/CLAUDE.md](docs/CLAUDE.md) is the full project guide for "Kararsızım" (Turkish poll app): data model, URLs/endpoints, allowed packages, and the 7-phase plan. Read it before starting a phase. Work is done **one phase at a time** (only the requested phase, then stop with a summary, test steps and a commit message suggestion). Phases 1-3 are done; Phase 4 (voting/results) is next.
+[docs/CLAUDE.md](docs/CLAUDE.md) is the full project guide for "Kararsızım" (Turkish poll app): data model, URLs/endpoints, allowed packages, and the 7-phase plan. Read it before starting a phase. Work is done **one phase at a time** (only the requested phase, then stop with a summary, test steps and a commit message suggestion). Phases 1-4 are done; Phase 5 (Supabase) is next.
 
 ## Stack constraints
 
@@ -29,7 +29,7 @@ No linter is configured.
 - `config/settings.py` reads `.env` via python-dotenv; `DATABASE_URL` empty → local SQLite (`db.sqlite3`), otherwise `dj_database_url` (Supabase pooler in prod, `conn_max_age=0`).
 - Apps: `accounts` (custom `AbstractUser` with `username_key` for Turkish-aware uniqueness; login backend accepts username or email) and `polls` (Poll/Option/Vote, views, JSON API). Templates live in the top-level `templates/` (`base.html` + per-app dirs), not inside apps.
 - Poll lists use `Count("options")` annotation, which makes Django ignore `Meta.ordering` — keep the explicit `.order_by("-created_at", "-id")` in `polls/views.py:poll_queryset`. The 2–4 option rule is validated server-side in `polls/forms.py:PollForm` (options come from repeated `options` POST fields); `poll_form.js` is only UX.
-- Voting is open to guests: dedupe by `user` when logged in, else by `session_key`, enforced with DB unique constraints (catch `IntegrityError` → 409). Only usernames are ever shown publicly, never emails.
+- Voting is open to guests: dedupe by `user` when logged in, else by `session_key`, enforced with partial DB unique constraints on `Vote` (catch `IntegrityError` → 409). JSON API lives in `polls/api.py` (hand-written, no DRF; CSRF stays on, `vote.js` sends `X-CSRFToken` taken from `data-csrf` on `#poll-vote`). Percents use largest-remainder rounding so they sum to exactly 100. Poll list annotations need `Count(..., distinct=True)` because options and votes joins multiply rows. Only usernames are ever shown publicly, never emails.
 - Usernames allow Turkish letters, so case-insensitive uniqueness needs explicit normalization (Turkish `İ/i`, `I/ı`) rather than plain `lower()`.
 - Decisions already made: enable RLS (no policies) on all Supabase tables in Phase 5; commit `staticfiles/` (collectstatic output) for Vercel in Phase 6; `api/index.py` will expose the WSGI `app`.
 
