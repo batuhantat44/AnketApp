@@ -1,0 +1,41 @@
+{% load static %}<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Kararsızım{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'css/style.css' %}">
+</head>
+<body>
+  <header class="site-header">
+    <nav class="nav container">
+      <a class="logo" href="/">Kararsızım</a>
+      <div class="nav-links">
+        <a href="/">Anketler</a>
+        <a href="/poll/new/">Anket Aç</a>
+        {% if user.is_authenticated %}
+          <a href="/me/">{{ user.username }}</a>
+          <form method="post" action="/logout/" class="inline-form">
+            {% csrf_token %}
+            <button type="submit" class="link-button">Çıkış</button>
+          </form>
+        {% else %}
+          <a href="/login/">Giriş</a>
+          <a href="/register/">Kayıt</a>
+        {% endif %}
+      </div>
+    </nav>
+  </header>
+
+  <main class="container">
+    {% if messages %}
+      <ul class="messages">
+        {% for message in messages %}<li>{{ message }}</li>{% endfor %}
+      </ul>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+
+  {% block scripts %}{% endblock %}
+</body>
+</html>
