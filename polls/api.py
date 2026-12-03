@@ -47,6 +47,7 @@ def results_payload(request, poll):
     vote = find_vote(request, poll)
     return {
         "total": sum(counts),
+        "open": poll.is_open,
         "my_vote": vote.option_id if vote else None,
         "options": [
             {"id": option.id, "text": option.text, "count": option.count, "percent": percent}
@@ -66,6 +67,14 @@ def parse_option_id(request):
     return option_id
 
 
+def wants_change(request):
+    """İstek gövdesinde {"change": true} varsa mevcut oy değiştirilir."""
+    try:
+        return json.loads(request.body).get("change") is True
+    except (ValueError, UnicodeDecodeError, AttributeError):
+        return False
+
+
 @require_GET
 def poll_results(request, pk):
     try:
@@ -81,7 +90,7 @@ def poll_vote(request, pk):
         poll = Poll.objects.get(pk=pk)
     except Poll.DoesNotExist:
         return error("Anket bulunamadı.", 404)
-    if not poll.is_active:
+    if not poll.is_open:
         return error("Bu anket kapalı.", 403)
 
     option_id = parse_option_id(request)
@@ -94,7 +103,12 @@ def poll_vote(request, pk):
     if not request.user.is_authenticated and not request.session.session_key:
         request.session.create()
     voter = voter_filter(request)
-    if Vote.objects.filter(poll=poll, **voter).exists():
+    existing = Vote.objects.filter(poll=poll, **voter).first()
+    if existing and wants_change(request):
+        existing.option = option
+        existing.save(update_fields=["option"])
+        return JsonResponse(results_payload(request, poll))
+    if existing:
         return error("Bu ankette zaten oy kullandın.", 409)
 
     try:

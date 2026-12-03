@@ -7,7 +7,9 @@
   var totalEl = document.getElementById("vote-total");
   var showButton = document.getElementById("show-results");
   var csrf = root.dataset.csrf;
-  var state = { myVote: null, showResults: false };
+  var changeButton = document.getElementById("change-vote");
+  var shareButton = document.getElementById("share-poll");
+  var state = { myVote: null, showResults: false, changing: false };
 
   function setMessage(text) {
     message.textContent = text || "";
@@ -29,11 +31,12 @@
       bar.style.width = visible ? option.percent + "%" : "0";
       stat.textContent = visible ? option.percent + "% · " + option.count + " oy" : "";
       button.classList.toggle("chosen", option.id === state.myVote);
-      button.disabled = state.myVote !== null || root.dataset.active !== "1";
+      button.disabled = (state.myVote !== null && !state.changing) || root.dataset.active !== "1";
     });
 
     totalEl.textContent = visible ? "Toplam " + data.total + " oy" : "";
     showButton.hidden = visible;
+    changeButton.hidden = state.myVote === null || state.changing || root.dataset.active !== "1";
   }
 
   function request(url, options) {
@@ -50,16 +53,17 @@
     });
   }
 
-  function vote(optionId) {
+  function vote(optionId, change) {
     setMessage("");
     request(root.dataset.voteUrl, {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json", "X-CSRFToken": csrf },
-      body: JSON.stringify({ option_id: optionId }),
+      body: JSON.stringify({ option_id: optionId, change: change === true }),
     })
       .then(function (result) {
         if (result.ok) {
+          state.changing = false;
           render(result.data);
           return;
         }
@@ -73,8 +77,23 @@
 
   buttons.forEach(function (button) {
     button.addEventListener("click", function () {
-      if (state.myVote === null) vote(parseInt(button.dataset.optionId, 10));
+      var optionId = parseInt(button.dataset.optionId, 10);
+      if (state.myVote === null) vote(optionId);
+      else if (state.changing && optionId !== state.myVote) vote(optionId, true);
     });
+  });
+
+  changeButton.addEventListener("click", function () {
+    state.changing = true;
+    setMessage("Yeni seçeneğini seç.");
+    loadResults();
+  });
+
+  shareButton.addEventListener("click", function () {
+    var url = shareButton.dataset.url;
+    var done = function () { setMessage("Bağlantı kopyalandı."); };
+    if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, function () { window.prompt("Bağlantı:", url); });
+    else window.prompt("Bağlantı:", url);
   });
 
   showButton.addEventListener("click", function () {

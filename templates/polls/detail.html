@@ -6,13 +6,16 @@
 {% block content %}
 <article class="card">
   <h1 class="poll-question">{{ poll.question }}</h1>
-  <p class="muted poll-meta">{{ poll.author.username }} · {{ poll.created_at|timesince }} önce</p>
+  <p class="muted poll-meta">
+    {{ poll.author.username }} · {{ poll.created_at|timesince }} önce
+    {% if not poll.is_open %}· <strong>Kapalı</strong>{% elif poll.closes_at %}· {{ poll.closes_at|timeuntil }} sonra kapanır{% endif %}
+  </p>
 
   <div id="poll-vote"
        data-vote-url="{% url 'api_poll_vote' poll.pk %}"
        data-results-url="{% url 'api_poll_results' poll.pk %}"
        data-csrf="{{ csrf_token }}"
-       data-active="{{ poll.is_active|yesno:'1,0' }}">
+       data-active="{{ poll.is_open|yesno:'1,0' }}">
     <ul class="option-list">
       {% for option in options %}
         <li>
@@ -28,10 +31,19 @@
     <p class="vote-footer">
       <span id="vote-total" class="muted"></span>
       <button type="button" id="show-results" class="link-button">Sonuçları gör</button>
+      <button type="button" id="change-vote" class="link-button" hidden>Oyumu değiştir</button>
+      <button type="button" id="share-poll" class="link-button" data-url="{{ request.build_absolute_uri }}">Bağlantıyı kopyala</button>
     </p>
   </div>
 
   {% if user == poll.author %}
+    {% if poll.is_open %}
+      <form method="post" action="{% url 'poll_close' poll.pk %}" class="inline-form"
+            onsubmit="return confirm('Anket kapatılsın mı? Artık oy verilemez.');">
+        {% csrf_token %}
+        <button type="submit" class="button button-light">Anketi Kapat</button>
+      </form>
+    {% endif %}
     <form method="post" action="{% url 'poll_delete' poll.pk %}" class="inline-form"
           onsubmit="return confirm('Bu anketi silmek istediğine emin misin?');">
       {% csrf_token %}

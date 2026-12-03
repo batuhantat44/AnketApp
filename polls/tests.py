@@ -1,9 +1,11 @@
+from datetime import timedelta
 from io import StringIO
 
 from django.core.exceptions import ValidationError
 from django.core.management import call_command
 from django.db import IntegrityError, transaction
 from django.test import Client, TestCase
+from django.utils import timezone
 
 from accounts.models import User
 
@@ -200,3 +202,74 @@ class EnableRlsCommandTests(TestCase):
         out = StringIO()
         call_command("enable_rls", stdout=out)
         self.assertIn("atlandı", out.getvalue())
+
+
+class Phase7Tests(TestCase):
+    def setUp(self):
+        self.owner = User.objects.create_user("sahip", "sahip@example.com", "Sifre-12345x")
+        self.other = User.objects.create_user("baska", "baska@example.com", "Sifre-12345x")
+        self.poll = make_poll(self.owner, options=("A", "B"))
+        self.a, self.b = self.poll.options.all()
+
+    def vote(self, option_id, client=None, **extra):
+        return (client or self.client).post(
+            f"/api/poll/{self.poll.pk}/vote/",
+            data={"option_id": option_id, **extra},
+            content_type="application/json",
+        )
+
+    def test_duration_sets_closes_at(self):
+        self.client.force_login(self.owner)
+        self.client.post("/poll/new/", {"question": "Süreli?", "options": ["A", "B"], "duration": "1d"})
+        poll = Poll.objects.get(question="Süreli?")
+        self.assertAlmostEqual(poll.closes_at, timezone.now() + timedelta(days=1), delta=timedelta(minutes=1))
+        self.client.post("/poll/new/", {"question": "Süresiz?", "options": ["A", "B"]})
+        self.assertIsNone(Poll.objects.get(question="Süresiz?").closes_at)
+
+    def test_expired_poll_is_closed(self):
+        self.poll.closes_at = timezone.now() - timedelta(minutes=1)
+        self.poll.save()
+        self.assertFalse(self.poll.is_open)
+        self.assertEqual(self.vote(self.a.id).status_code, 403)
+        self.assertFalse(self.client.get(f"/api/poll/{self.poll.pk}/results/").json()["open"])
+
+    def test_only_owner_can_close(self):
+        url = f"/poll/{self.poll.pk}/close/"
+        self.assertEqual(self.client.post(url).status_code, 302)
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.post(url).status_code, 404)
+        self.client.force_login(self.owner)
+        self.assertEqual(self.client.get(url).status_code, 405)
+        self.client.post(url)
+        self.poll.refresh_from_db()
+        self.assertFalse(self.poll.is_active)
+        self.assertEqual(self.vote(self.a.id).status_code, 403)
+
+    def test_daily_poll_limit(self):
+        self.client.force_login(self.owner)
+        for i in range(4):  # setUp'taki anketle birlikte 5
+            make_poll(self.owner, f"Ek {i}")
+        response = self.client.post("/poll/new/", {"question": "Fazla", "options": ["A", "B"]})
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Poll.objects.filter(question="Fazla").exists())
+        Poll.objects.filter(author=self.owner).update(created_at=timezone.now() - timedelta(days=2))
+        response = self.client.post("/poll/new/", {"question": "Fazla", "options": ["A", "B"]})
+        self.assertEqual(response.status_code, 302)
+
+    def test_change_vote_only_when_requested(self):
+        self.assertEqual(self.vote(self.a.id).status_code, 201)
+        self.assertEqual(self.vote(self.b.id).status_code, 409)
+        response = self.vote(self.b.id, change=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["my_vote"], self.b.id)
+        self.assertEqual(self.poll.votes.count(), 1)
+
+    def test_change_without_existing_vote_creates_vote(self):
+        self.assertEqual(self.vote(self.a.id, change=True).status_code, 201)
+
+    def test_closed_poll_blocks_vote_change(self):
+        self.vote(self.a.id)
+        self.poll.is_active = False
+        self.poll.save()
+        self.assertEqual(self.vote(self.b.id, change=True).status_code, 403)
+        self.assertEqual(self.poll.votes.get().option, self.a)

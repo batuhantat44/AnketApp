@@ -1,6 +1,7 @@
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.utils import timezone
 
 
 class Poll(models.Model):
@@ -8,12 +9,18 @@ class Poll(models.Model):
     question = models.CharField(max_length=200)
     created_at = models.DateTimeField(auto_now_add=True)
     is_active = models.BooleanField(default=True)
+    closes_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["-created_at", "-id"]
 
     def __str__(self):
         return self.question
+
+    @property
+    def is_open(self):
+        """Elle kapatılmamış ve süresi dolmamış anket oylamaya açıktır."""
+        return self.is_active and (self.closes_at is None or self.closes_at > timezone.now())
 
 
 class Option(models.Model):

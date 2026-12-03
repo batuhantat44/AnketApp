@@ -36,7 +36,7 @@ def poll_detail(request, pk):
 
 @login_required
 def poll_new(request):
-    form = PollForm(request.POST if request.method == "POST" else None)
+    form = PollForm(request.POST if request.method == "POST" else None, author=request.user)
     if request.method == "POST" and form.is_valid():
         poll = form.save(request.user)
         return redirect("poll_detail", pk=poll.pk)
@@ -57,3 +57,13 @@ def poll_delete(request, pk):
     poll.delete()
     messages.success(request, "Anket silindi.")
     return redirect("my_polls")
+
+
+@login_required
+@require_POST
+def poll_close(request, pk):
+    poll = get_object_or_404(Poll, pk=pk, author=request.user)
+    poll.is_active = False
+    poll.save(update_fields=["is_active"])
+    messages.success(request, "Anket kapatıldı.")
+    return redirect("poll_detail", pk=poll.pk)

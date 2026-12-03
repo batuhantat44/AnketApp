@@ -34,6 +34,15 @@
       <button type="button" class="button button-light" id="add-option">+ Seçenek ekle</button>
     </div>
 
+    <div class="field">
+      <label for="duration">Süre</label>
+      <select name="duration" id="duration">
+        {% for value, label in form.fields.duration.choices %}
+          <option value="{{ value }}" {% if form.duration.value == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
     <button type="submit" class="button">Anketi Yayınla</button>
   </form>
 </div>
