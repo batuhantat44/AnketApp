@@ -87,3 +87,18 @@ main.container { padding-top: 24px; padding-bottom: 48px; }
   border-radius: var(--radius);
   padding: 10px 14px;
 }
+
+.form-card { max-width: 420px; margin: 0 auto; }
+.field { margin-bottom: 14px; }
+.field label { display: block; font-weight: 600; margin-bottom: 4px; }
+.field input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  font: inherit;
+}
+.field input:focus { outline: 2px solid var(--color-primary); border-color: transparent; }
+.help { color: var(--color-muted); font-size: 0.85rem; margin-top: 4px; }
+.help ul { margin: 4px 0 0; padding-left: 18px; }
+.errors { list-style: none; margin: 4px 0 0; padding: 0; color: #c0262d; font-size: 0.9rem; }

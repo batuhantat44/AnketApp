@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+
+{% block title %}Giriş — Kararsızım{% endblock %}
+
+{% block content %}
+<div class="card form-card">
+  <h1>Giriş Yap</h1>
+  <form method="post" novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ next }}">
+    {% include "accounts/_form_fields.html" %}
+    <button type="submit" class="button">Giriş Yap</button>
+  </form>
+  <p class="muted">Hesabın yok mu? <a href="/register/">Kayıt ol</a></p>
+</div>
+{% endblock %}
